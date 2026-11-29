@@ -1,52 +1,58 @@
 {
   "schema": 1,
   "channel": "stable",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "name": "Pollen",
-  "published": "2026-11-24T15:43:55Z",
-  "notes": "https://github.com/Deni-SLN/Link-Hub/releases/tag/v0.2.2",
+  "published": "2026-11-29T15:04:15Z",
+  "notes": "https://github.com/Deni-SLN/Link-Hub/releases/tag/v0.2.3",
   "files": [
     {
-      "name": "LinkHub-0.2.2-arm64-setup.exe",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/LinkHub-0.2.2-arm64-setup.exe",
-      "sha256": "798e8da5e1e001887b25b3d5002dbbc259108ad0451ad138b0abbcde89bd71ac",
-      "size": 43203519
+      "name": "LinkHub-0.2.3-arm64-setup.exe",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/LinkHub-0.2.3-arm64-setup.exe",
+      "sha256": "ea7720375994328f4cdc8431c3301e420402aa73fa108f14da920be912f5fc04",
+      "size": 43204960
     },
     {
-      "name": "LinkHub-0.2.2-linux-x86_64.tar.gz",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/LinkHub-0.2.2-linux-x86_64.tar.gz",
-      "sha256": "9cc0bb1b59de886fe903f4347a17de3feb4b9d169b7f54e722c1a43ce9f3b96f",
-      "size": 75824002
+      "name": "LinkHub-0.2.3-linux-x86_64.tar.gz",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/LinkHub-0.2.3-linux-x86_64.tar.gz",
+      "sha256": "41cd86f65795ee612829f18002c7aeb3970038d01003199a0f55c317d6570c22",
+      "size": 75841307
     },
     {
-      "name": "LinkHub-0.2.2-x64-setup.exe",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/LinkHub-0.2.2-x64-setup.exe",
-      "sha256": "02e5910c24d651c67aa85732fa08d6cb6ce548d28ebc07ee009942bdb40f04bd",
-      "size": 46931938
+      "name": "LinkHub-0.2.3-x64-setup.exe",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/LinkHub-0.2.3-x64-setup.exe",
+      "sha256": "120543544a8098a8f8eccf65e69f5a3d2a54f8e9e527ebd52885539606d71b1e",
+      "size": 46933446
     },
     {
-      "name": "LinkHub-0.2.2-x86_64.AppImage",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/LinkHub-0.2.2-x86_64.AppImage",
-      "sha256": "f3aecdcb211505f7c5e1312bcbfbd075ea39d2b55189b8246b542d5126678c90",
+      "name": "LinkHub-0.2.3-x86_64.AppImage",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/LinkHub-0.2.3-x86_64.AppImage",
+      "sha256": "a80324a0e71627ed6c8fefa2811282bbe838f727f00ae95c84b6112bb1d8eaec",
       "size": 67971576
     },
     {
+      "name": "Nectarlink-0.2.3-macos-arm64.dmg",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/Nectarlink-0.2.3-macos-arm64.dmg",
+      "sha256": "af200505e7fe708ccc9d5023a6bbc4ef18a812727b7164fe6e5c545f57f33dde",
+      "size": 89744312
+    },
+    {
       "name": "install.sh",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/install.sh",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/install.sh",
       "sha256": "7bf0e857db5b24afb3c9bb0f2bee9cf29c0dfb453575c50e20d62b53a2ef41c8",
       "size": 23618
     },
     {
-      "name": "nectarlink-0.2.2-1.x86_64.rpm",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/nectarlink-0.2.2-1.x86_64.rpm",
-      "sha256": "a07da8a6797fa4a53fc5a8a6c69d64b5be9753a6db1ce1e0660f791c7c50c958",
-      "size": 74729688
+      "name": "nectarlink-0.2.3-1.x86_64.rpm",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/nectarlink-0.2.3-1.x86_64.rpm",
+      "sha256": "da552f360b7761ca2c6278a0c84aa67846c704b31d5584b8aeace80eca419996",
+      "size": 74740349
     },
     {
-      "name": "nectarlink_0.2.2_amd64.deb",
-      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.2/nectarlink_0.2.2_amd64.deb",
-      "sha256": "645c218b68bfd893654b09db6667c88e4037fa401651b3798b24a2f9b88ecde3",
-      "size": 54728562
+      "name": "nectarlink_0.2.3_amd64.deb",
+      "url": "https://github.com/Deni-SLN/Link-Hub/releases/download/v0.2.3/nectarlink_0.2.3_amd64.deb",
+      "sha256": "e72180e730acaf5a077987314afdc882c05d4ebd410520acd2e4a66ef76bbb4e",
+      "size": 54728066
     }
   ]
 }
