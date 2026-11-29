@@ -5,6 +5,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Color as AndroidColor
 import android.os.Build
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -433,11 +435,12 @@ fun NectarlinkTheme(
         }
     }
     val combBehind = hive && backdrop
-    val targetScheme = remember(baseScheme, glass, dark, amoledActive, combBehind) {
+    val glassBackdrop = glass && backdrop
+    val targetScheme = remember(baseScheme, glass, dark, amoledActive, combBehind, glassBackdrop) {
         val withGlass = if (glass) baseScheme.toGlassScheme(dark) else baseScheme
         val withAmoled = if (amoledActive) withGlass.toAmoledScheme(glass) else withGlass
-        // Screens let the comb show through; the window paints the surface under it.
-        if (combBehind) withAmoled.copy(background = Color.Transparent) else withAmoled
+        // Screens let the comb or frosted glass orbs show through; the window paints the surface under it.
+        if (combBehind || glassBackdrop) withAmoled.copy(background = Color.Transparent) else withAmoled
     }
     val reducedMotion = rememberReducedMotion()
     val powerSaver = rememberPowerSaver()
@@ -474,13 +477,27 @@ fun NectarlinkTheme(
             // from Hive, losing state such as the selected tab.
             androidx.compose.foundation.layout.Box(
                 androidx.compose.ui.Modifier.fillMaxSize().then(
-                    if (combBehind) androidx.compose.ui.Modifier.background(baseScheme.surface) else androidx.compose.ui.Modifier,
+                    when {
+                        combBehind -> androidx.compose.ui.Modifier.background(baseScheme.surface)
+                        glassBackdrop -> androidx.compose.ui.Modifier.background(
+                            if (amoledActive) Color.Black else baseScheme.surface,
+                        )
+                        else -> androidx.compose.ui.Modifier
+                    },
                 ),
             ) {
                 if (combBehind) {
                     HiveComb(
                         dark = dark,
                         animate = appearance.combMotion && !reducedMotion && !powerSaver,
+                    )
+                } else if (glassBackdrop) {
+                    GlassOrbBackdrop(
+                        dark = dark,
+                        midnight = midnight,
+                        primary = baseScheme.primary,
+                        primaryContainer = baseScheme.primaryContainer,
+                        secondaryContainer = baseScheme.secondaryContainer,
                     )
                 }
                 content()
@@ -591,6 +608,69 @@ fun Modifier.bentoWell(
                 style = strokeStyle,
             )
         }
+    }
+}
+
+/**
+ * Ambient frosted-glass radial orbs drawn behind translucent cards in Glass and Midnight themes,
+ * matching the desktop MainWindow backdrop.
+ */
+@Composable
+private fun GlassOrbBackdrop(
+    dark: Boolean,
+    midnight: Boolean,
+    primary: Color,
+    primaryContainer: Color,
+    secondaryContainer: Color,
+) {
+    val orb1 = if (midnight) (if (dark) Color(0xFF5E88B5) else Color(0xFF9EC6F0)) else primary
+    val orb1Alpha = if (midnight) (if (dark) 0.42f else 0.40f) else (if (dark) 0.34f else 0.30f)
+    val orb2 = if (midnight) (if (dark) Color(0xFF1E3A58) else Color(0xFFC4DDF7)) else primaryContainer
+    val orb2Alpha = if (midnight) (if (dark) 0.48f else 0.40f) else (if (dark) 0.42f else 0.36f)
+    val orb3 = if (midnight) (if (dark) Color(0xFF12263C) else Color(0xFFD4E6F9)) else secondaryContainer
+    val orb3Alpha = if (midnight) (if (dark) 0.45f else 0.36f) else (if (dark) 0.36f else 0.32f)
+    val orb4 = if (midnight) (if (dark) Color(0xFF355C85) else Color(0xFFB6D6F6)) else primary
+    val orb4Alpha = if (midnight) 0.28f else (if (dark) 0.22f else 0.20f)
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(orb1.copy(alpha = orb1Alpha), Color.Transparent),
+                center = Offset(w * 0.10f, h * 0.08f),
+                radius = w * 0.72f,
+            ),
+            radius = w * 0.72f,
+            center = Offset(w * 0.10f, h * 0.08f),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(orb4.copy(alpha = orb4Alpha), Color.Transparent),
+                center = Offset(w * 0.88f, h * 0.18f),
+                radius = w * 0.56f,
+            ),
+            radius = w * 0.56f,
+            center = Offset(w * 0.88f, h * 0.18f),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(orb2.copy(alpha = orb2Alpha), Color.Transparent),
+                center = Offset(w * 0.78f, h * 0.52f),
+                radius = w * 0.68f,
+            ),
+            radius = w * 0.68f,
+            center = Offset(w * 0.78f, h * 0.52f),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(orb3.copy(alpha = orb3Alpha), Color.Transparent),
+                center = Offset(w * 0.22f, h * 0.84f),
+                radius = w * 0.66f,
+            ),
+            radius = w * 0.66f,
+            center = Offset(w * 0.22f, h * 0.84f),
+        )
     }
 }
 

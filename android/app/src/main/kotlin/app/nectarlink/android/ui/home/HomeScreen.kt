@@ -716,10 +716,24 @@ fun HomeScreen(
                 val onlineTotal = state.devices.count { it.online }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Ekosistem Terhubung summary pill card
+                    val isGlassHome = LocalGlassTheme.current
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                        modifier = Modifier.fillMaxWidth(),
+                        color = if (isGlassHome) Color.Transparent else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(
+                                if (isGlassHome) {
+                                    Modifier.liquidGlassCard(
+                                        cornerRadius = 20.dp,
+                                        isGlass = true,
+                                        baseColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f),
+                                        outlineColor = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     ) {
                         Row(
                             modifier = Modifier
@@ -4178,12 +4192,24 @@ private fun QuickHubTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isGlass = LocalGlassTheme.current
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier,
+        color = if (isGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.then(
+            if (isGlass) {
+                Modifier.liquidGlassCard(
+                    cornerRadius = 18.dp,
+                    isGlass = true,
+                    baseColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    outlineColor = MaterialTheme.colorScheme.outlineVariant,
+                )
+            } else {
+                Modifier
+            },
+        ),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),

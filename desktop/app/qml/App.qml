@@ -51,7 +51,7 @@ QtObject {
         ShelfWindow {}
     }
 
-    EdgeFlowWindow {}
+    readonly property EdgeFlowWindow edgeFlowWindow: EdgeFlowWindow {}
 
     function syncShelfWindow() {
         if (AppController.shelfOpen) {
