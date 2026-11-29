@@ -334,6 +334,45 @@ object Tokens {
     val hiveCombWarning = Color(0xFFF5D58A)
     val hiveCombError = Color(0xFFF0A39C)
 
+    val midnightLight = Palette(
+        primary = Color(0xFF1D63B8),
+        onPrimary = Color(0xFFFFFFFF),
+        primaryContainer = Color(0xFFCFE4FF),
+        onPrimaryContainer = Color(0xFF0B2A52),
+        secondaryContainer = Color(0xFFD4E4F7),
+        onSecondaryContainer = Color(0xFF102A47),
+        surface = Color(0xFFEEF4FA),
+        surfaceContainerLow = Color(0xFFE5EEF7),
+        surfaceContainer = Color(0xFFDCE8F4),
+        surfaceContainerHigh = Color(0xFFD0E0F0),
+        surfaceContainerHighest = Color(0xFFC2D6EA),
+        onSurface = Color(0xFF102030),
+        onSurfaceVariant = Color(0xFF4A6178),
+        outline = Color(0xFF7A94AE),
+        outlineVariant = Color(0xFFB8CCE0),
+    )
+
+    val midnightDark = Palette(
+        primary = Color(0xFF8CC2F8),
+        onPrimary = Color(0xFF0A2138),
+        primaryContainer = Color(0xFF24405E),
+        onPrimaryContainer = Color(0xFFDCEEFF),
+        secondaryContainer = Color(0xFF29435E),
+        onSecondaryContainer = Color(0xFFE4F1FE),
+        surface = Color(0xFF0F1A27),
+        surfaceContainerLow = Color(0xFF142232),
+        surfaceContainer = Color(0xFF1A2C3E),
+        surfaceContainerHigh = Color(0xFF253A50),
+        surfaceContainerHighest = Color(0xFF304861),
+        onSurface = Color(0xFFEBF3FC),
+        onSurfaceVariant = Color(0xFF94A9BE),
+        outline = Color(0xFF4C6782),
+        outlineVariant = Color(0xFF2B4157),
+    )
+
+    val midnightLightError = Color(0xFFDC2626)
+    val midnightDarkError = Color(0xFFF87171)
+
     /** The honeycomb backdrop (themes.hive.comb). */
     const val COMB_CELL_DP = 24f
     const val COMB_LINE_ALPHA_DARK = 0.27f

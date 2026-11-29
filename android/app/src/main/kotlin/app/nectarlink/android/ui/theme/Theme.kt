@@ -394,22 +394,27 @@ fun NectarlinkTheme(
         else -> isSystemInDarkTheme()
     }
     val graphite = appearance.theme == "graphite"
-    val glass = appearance.theme == "glass"
+    val midnight = appearance.theme == "midnight"
+    val glass = appearance.theme == "glass" || midnight
     // Hive keeps its own honey: no wallpaper, artwork or phone colors.
     val hive = appearance.theme == "hive"
     val isBlackSwatch = !appearance.dynamicColor && appearance.seed == "black"
     val amoledActive = dark && appearance.amoled && (graphite || isBlackSwatch)
     val error = when {
+        midnight -> if (dark) Tokens.midnightDarkError else Tokens.midnightLightError
         hive -> if (dark) Tokens.hiveCombError else Tokens.hiveWaxError
         else -> if (dark) Tokens.errorDark else Tokens.errorLight
     }
     val context = LocalContext.current
     // The settings alone pick the color source. Artwork applies only when the user turned
     // "Media artwork color" on; with nothing playing, it falls back to the wallpaper or preset.
-    val artworkSeed = if (!graphite && !hive && appearance.seed == "artwork") mediaSeedColor else null
-    val wallpaper = !graphite && !hive && appearance.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val artworkSeed = if (!graphite && !hive && !midnight && appearance.seed == "artwork") mediaSeedColor else null
+    val wallpaper = !graphite && !hive && !midnight && appearance.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val wallpaperSeed = rememberWallpaperSeed(enabled = wallpaper && artworkSeed == null)
     val baseScheme = when {
+        midnight -> remember(dark, error) {
+            (if (dark) Tokens.midnightDark else Tokens.midnightLight).toScheme(dark, error)
+        }
         hive -> remember(dark, error) {
             (if (dark) Tokens.hiveComb else Tokens.hiveWax).toScheme(dark, error)
         }

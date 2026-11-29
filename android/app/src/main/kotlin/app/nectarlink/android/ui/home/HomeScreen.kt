@@ -296,7 +296,6 @@ fun HomeScreen(
             val orderedKeys = buildList {
                 add("home_header")
                 if (showWhatsNewGuideBanner) add("whats_new_guide_banner")
-                if (showHiveInvite && !showWhatsNewGuideBanner) add("hive_invite")
                 if (state.ringingFrom != null) add("ringing_banner")
                 if (mirrorSession.active) add("mirror_active_banner")
                 if (webcamSession.active) add("webcam_active_banner")
@@ -398,12 +397,6 @@ fun HomeScreen(
                     },
                     onDismiss = onDismissWhatsNewGuide,
                 )
-            }
-        }
-        // After the What's new card, one at a time.
-        if (showHiveInvite && !showWhatsNewGuideBanner) {
-            item(key = "hive_invite", contentType = "banner") {
-                HiveInviteCard(onTry = onTryHive, onDismiss = onDismissHiveInvite)
             }
         }
         state.ringingFrom?.let { from ->

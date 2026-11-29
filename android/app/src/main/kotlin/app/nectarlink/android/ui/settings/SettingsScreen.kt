@@ -272,6 +272,7 @@ fun SettingsScreen(
                             "hive" to stringResource(R.string.theme_hive),
                             "bloom" to stringResource(R.string.theme_bloom),
                             "glass" to "Glass",
+                            "midnight" to "Midnight",
                             "graphite" to stringResource(R.string.theme_graphite),
                         ),
                         appearance.theme,
