@@ -8,10 +8,11 @@ import app.nectarlink
 Window {
     id: edgeWin
 
-    title: qsTr("LinkHub Air Mouse")
+    title: qsTr("LinkHub One Mouse Portal")
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
-    visible: DeviceList.count > 0
+    // Only visible when One Mouse & Keyboard is enabled; disappears completely when turned off.
+    visible: DeviceList.count > 0 && activeLeft && !capturing
 
     property bool expanded: false
     readonly property bool capturing: Mirror.airMouseDevice.length > 0
@@ -34,49 +35,78 @@ Window {
         return row >= 0 ? DeviceList.deviceNameAt(row) : ""
     }
 
-    width: expanded ? 248 : 14
-    height: expanded ? Math.min(360, Math.max(180, 96 + DeviceList.count * 44)) : 88
+    width: expanded ? 256 : 12
+    height: expanded ? Math.min(380, Math.max(200, 112 + DeviceList.count * 44)) : Math.min(280, Math.max(140, Math.round(areaH * 0.34)))
     x: areaX
     y: areaY + Math.round((areaH - height) / 2)
 
     Timer {
         id: collapseTimer
-        interval: 260
+        interval: 320
         onTriggered: edgeWin.expanded = false
+    }
+
+    // Cooldown after returning from the remote PC so the cursor doesn't immediately re-enter.
+    Timer {
+        id: reenterCooldown
+        interval: 650
+    }
+
+    // Automatic portal entry: hovering the left-edge portal strip seamlessly moves the cursor into the target PC.
+    Timer {
+        id: portalEnterTimer
+        interval: 90
+        onTriggered: {
+            if (!edgeWin.expanded && edgeWin.activeLeft && !edgeWin.capturing && !reenterCooldown.running) {
+                Mirror.startAirMouse(Preferences.phoneBeside)
+            }
+        }
     }
 
     MouseArea {
         anchors.fill: parent
         hoverEnabled: true
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         onEntered: {
             collapseTimer.stop()
-            edgeWin.expanded = true
+            if (!edgeWin.expanded && edgeWin.activeLeft && !reenterCooldown.running) {
+                portalEnterTimer.restart()
+            }
         }
-        onExited: collapseTimer.restart()
-        onClicked: edgeWin.expanded = !edgeWin.expanded
+        onExited: {
+            portalEnterTimer.stop()
+            collapseTimer.restart()
+        }
+        onClicked: (mouse) => {
+            portalEnterTimer.stop()
+            if (mouse.button === Qt.RightButton || edgeWin.expanded) {
+                edgeWin.expanded = !edgeWin.expanded
+            } else {
+                edgeWin.expanded = true
+            }
+        }
     }
 
-    // Collapsed slim left-edge indicator pill
+    // Collapsed slim left-edge portal strip (hover to cross into the target PC; right-click or click to switch/hide)
     Rectangle {
         visible: !edgeWin.expanded
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        width: 8
-        height: 76
-        radius: 4
-        color: edgeWin.activeLeft
-            ? Theme.primary
-            : Qt.rgba(Theme.surfaceContent.r, Theme.surfaceContent.g, Theme.surfaceContent.b, Theme.dark ? 0.35 : 0.25)
+        width: 7
+        height: parent.height
+        radius: 3.5
+        color: Theme.primary
+        opacity: reenterCooldown.running ? 0.35 : 0.88
         border.width: 1
-        border.color: Qt.rgba(1, 1, 1, Theme.dark ? 0.22 : 0.45)
+        border.color: Qt.rgba(1, 1, 1, 0.35)
 
         Rectangle {
             anchors.centerIn: parent
-            width: 4
-            height: 22
-            radius: 2
-            color: edgeWin.activeLeft ? Theme.primaryContent : Theme.surface
-            opacity: 0.9
+            width: 3
+            height: 36
+            radius: 1.5
+            color: Theme.primaryContent
+            opacity: 0.92
         }
     }
 
@@ -185,8 +215,8 @@ Window {
                 visible: edgeWin.activeLeft
                 width: parent.width
                 size: "sm"
-                variant: "text"
-                text: qsTr("Nonaktifkan Air Mouse Kiri")
+                variant: "tonal"
+                text: qsTr("Matikan & Sembunyikan Panel")
                 onClicked: {
                     Preferences.phoneBeside = ""
                     Mirror.stopAirMouse()
@@ -219,6 +249,7 @@ Window {
 
             Keys.onPressed: (event) => {
                 if (event.key === Qt.Key_Escape) {
+                    reenterCooldown.restart()
                     Mirror.stopAirMouse()
                     event.accepted = true
                     return
@@ -273,6 +304,7 @@ Window {
 
                 onPositionChanged: (mouse) => {
                     if (mouse.x >= width - 4) {
+                        reenterCooldown.restart()
                         Mirror.stopAirMouse()
                         return
                     }
@@ -282,8 +314,8 @@ Window {
                         hasLast = true
                         return
                     }
-                    const dx = (mouse.x - lastX) * 1.6
-                    const dy = (mouse.y - lastY) * 1.6
+                    const dx = (mouse.x - lastX) * 1.75
+                    const dy = (mouse.y - lastY) * 1.75
                     lastX = mouse.x
                     lastY = mouse.y
                     if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
@@ -299,11 +331,12 @@ Window {
                     Mirror.sendRemoteButton(edgeWin.capturingDeviceId, btn, false)
                 }
                 onWheel: (wheel) => {
-                    Mirror.sendRemoteScroll(
-                        edgeWin.capturingDeviceId,
-                        wheel.angleDelta.x / 120.0,
-                        wheel.angleDelta.y / 120.0,
-                    )
+                    // Support both high-resolution touchpad 2-finger gestures (pixelDelta) and mouse wheel (angleDelta)
+                    const sx = wheel.pixelDelta.x !== 0 ? (wheel.pixelDelta.x / 24.0) : (wheel.angleDelta.x / 120.0)
+                    const sy = wheel.pixelDelta.y !== 0 ? (wheel.pixelDelta.y / 24.0) : (wheel.angleDelta.y / 120.0)
+                    if (Math.abs(sx) > 0.001 || Math.abs(sy) > 0.001) {
+                        Mirror.sendRemoteScroll(edgeWin.capturingDeviceId, sx, sy)
+                    }
                 }
             }
 

@@ -3324,23 +3324,23 @@ Item {
             }
             ActionTile {
                 id: pcOneMouseTile
-                readonly property bool activeHere: Mirror.airMouseDevice === pcHome.deviceId || Preferences.phoneBeside === pcHome.deviceId
+                readonly property bool activeHere: Preferences.phoneBeside === pcHome.deviceId
                 width: pcActions.tileWidth
                 deviceOnline: pcHome.online
                 title: qsTr("One Mouse & Keyboard")
-                subtitle: Mirror.airMouseDevice === pcHome.deviceId
-                    ? qsTr("Sedang aktif")
-                    : (Preferences.phoneBeside === pcHome.deviceId ? qsTr("Siap · klik untuk masuk") : qsTr("Kontrol lintas OS"))
+                subtitle: activeHere
+                    ? qsTr("Aktif · arahkan ke tepi kiri")
+                    : qsTr("Portal mouse & keyboard lintas OS")
                 iconPath: Icons.keyboard
                 feature: pcHome.feature("pc.mirror")
                 active: activeHere
                 onClicked: {
-                    Preferences.phoneBesideSide = "left"
-                    Preferences.phoneBeside = pcHome.deviceId
-                    if (Mirror.airMouseDevice === pcHome.deviceId) {
+                    if (activeHere) {
+                        Preferences.phoneBeside = ""
                         Mirror.stopAirMouse()
                     } else {
-                        Mirror.startAirMouse(pcHome.deviceId)
+                        Preferences.phoneBesideSide = "left"
+                        Preferences.phoneBeside = pcHome.deviceId
                     }
                 }
             }
