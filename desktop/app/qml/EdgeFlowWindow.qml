@@ -14,6 +14,9 @@ Window {
     visible: DeviceList.count > 0
 
     property bool expanded: false
+    property bool capturing: false
+    property string capturingDeviceId: ""
+    property string capturingDeviceName: ""
     readonly property var workArea: AppController.workArea()
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property real areaX: workArea && workArea.width ? workArea.x / dpr : Screen.virtualX
@@ -166,7 +169,9 @@ Window {
                             Preferences.phoneBeside = devItem.deviceId
                             AppController.currentDevice = devItem.index
                             if (devItem.online) {
-                                Mirror.start(devItem.deviceId)
+                                edgeWin.capturingDeviceId = devItem.deviceId
+                                edgeWin.capturingDeviceName = devItem.name
+                                edgeWin.capturing = true
                             }
                             edgeWin.expanded = false
                         }
@@ -182,7 +187,143 @@ Window {
                 text: qsTr("Nonaktifkan Air Mouse Kiri")
                 onClicked: {
                     Preferences.phoneBeside = ""
+                    edgeWin.capturing = false
                     edgeWin.expanded = false
+                }
+            }
+        }
+    }
+
+    // Air Mouse (cross-OS extend) capture overlay: forwards mouse & keyboard directly to the target OS without screen mirroring.
+    Window {
+        id: airMouseCapture
+        visible: edgeWin.capturing
+        flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+        visibility: edgeWin.capturing ? Window.FullScreen : Window.Hidden
+        color: Qt.rgba(0.04, 0.08, 0.14, 0.06)
+        title: qsTr("LinkHub Air Mouse Capture")
+
+        onVisibleChanged: {
+            if (visible) {
+                captureMouse.hasLast = false
+                captureFocusItem.forceActiveFocus()
+            }
+        }
+
+        Item {
+            id: captureFocusItem
+            anchors.fill: parent
+            focus: true
+
+            Keys.onPressed: (event) => {
+                if (event.key === Qt.Key_Escape) {
+                    edgeWin.capturing = false
+                    event.accepted = true
+                    return
+                }
+                const target = edgeWin.capturingDeviceId
+                if (!target) return
+                let keyName = ""
+                if (event.key === Qt.Key_Backspace) keyName = "backspace"
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) keyName = "enter"
+                else if (event.key === Qt.Key_Tab) keyName = "tab"
+                else if (event.key === Qt.Key_Left) keyName = "left"
+                else if (event.key === Qt.Key_Right) keyName = "right"
+                else if (event.key === Qt.Key_Up) keyName = "up"
+                else if (event.key === Qt.Key_Down) keyName = "down"
+                else if (event.key === Qt.Key_Delete) keyName = "delete"
+                else if (event.key === Qt.Key_Home) keyName = "home"
+                else if (event.key === Qt.Key_End) keyName = "end"
+                else if (event.key === Qt.Key_PageUp) keyName = "pageup"
+                else if (event.key === Qt.Key_PageDown) keyName = "pagedown"
+                if (keyName.length > 0) {
+                    Mirror.sendRemoteKey(target, keyName)
+                    event.accepted = true
+                } else if (event.text && event.text.length > 0) {
+                    Mirror.sendRemoteText(target, event.text)
+                    event.accepted = true
+                }
+            }
+
+            MouseArea {
+                id: captureMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.BlankCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                property bool hasLast: false
+                property real lastX: 0
+                property real lastY: 0
+
+                onPositionChanged: (mouse) => {
+                    if (mouse.x >= width - 4) {
+                        edgeWin.capturing = false
+                        return
+                    }
+                    if (!hasLast) {
+                        lastX = mouse.x
+                        lastY = mouse.y
+                        hasLast = true
+                        return
+                    }
+                    const dx = (mouse.x - lastX) * 1.6
+                    const dy = (mouse.y - lastY) * 1.6
+                    lastX = mouse.x
+                    lastY = mouse.y
+                    if (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01) {
+                        Mirror.sendRemoteMove(edgeWin.capturingDeviceId, dx, dy)
+                    }
+                }
+                onPressed: (mouse) => {
+                    const btn = mouse.button === Qt.RightButton ? 2 : (mouse.button === Qt.MiddleButton ? 3 : 1)
+                    Mirror.sendRemoteButton(edgeWin.capturingDeviceId, btn, true)
+                }
+                onReleased: (mouse) => {
+                    const btn = mouse.button === Qt.RightButton ? 2 : (mouse.button === Qt.MiddleButton ? 3 : 1)
+                    Mirror.sendRemoteButton(edgeWin.capturingDeviceId, btn, false)
+                }
+                onWheel: (wheel) => {
+                    Mirror.sendRemoteScroll(
+                        edgeWin.capturingDeviceId,
+                        wheel.angleDelta.x / 120.0,
+                        wheel.angleDelta.y / 120.0,
+                    )
+                }
+            }
+
+            Rectangle {
+                anchors.top: parent.top
+                anchors.topMargin: 14
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: pillRow.implicitWidth + 24
+                height: 36
+                radius: 18
+                color: Qt.rgba(0.06, 0.11, 0.18, 0.92)
+                border.width: 1
+                border.color: Theme.primary
+
+                Row {
+                    id: pillRow
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Rectangle {
+                        width: 8; height: 8; radius: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.primary
+                    }
+                    Txt {
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: "bodySmall"
+                        color: "white"
+                        text: qsTr("Air Mouse → %1 · Geser ke tepi kanan atau tekan Esc untuk kembali").arg(edgeWin.capturingDeviceName)
+                    }
+                    Button {
+                        anchors.verticalCenter: parent.verticalCenter
+                        size: "sm"
+                        variant: "tonal"
+                        text: qsTr("Keluar")
+                        onClicked: edgeWin.capturing = false
+                    }
                 }
             }
         }

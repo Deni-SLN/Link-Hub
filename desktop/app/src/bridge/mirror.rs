@@ -192,6 +192,26 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "leaveWindow"]
         fn leave_window(self: &Mirror);
+        /// Sends relative cursor movement to another PC (Air Mouse / One Mouse).
+        #[qinvokable]
+        #[cxx_name = "sendRemoteMove"]
+        fn send_remote_move(self: &Mirror, device: &QString, dx: f64, dy: f64);
+        /// Sends a mouse button press/release to another PC.
+        #[qinvokable]
+        #[cxx_name = "sendRemoteButton"]
+        fn send_remote_button(self: &Mirror, device: &QString, button: i32, down: bool);
+        /// Sends scroll delta to another PC.
+        #[qinvokable]
+        #[cxx_name = "sendRemoteScroll"]
+        fn send_remote_scroll(self: &Mirror, device: &QString, dx: f64, dy: f64);
+        /// Sends a key name to another PC.
+        #[qinvokable]
+        #[cxx_name = "sendRemoteKey"]
+        fn send_remote_key(self: &Mirror, device: &QString, key: &QString);
+        /// Sends typed text to another PC.
+        #[qinvokable]
+        #[cxx_name = "sendRemoteText"]
+        fn send_remote_text(self: &Mirror, device: &QString, text: &QString);
     }
 }
 
@@ -617,6 +637,72 @@ impl qobject::Mirror {
 
     pub fn leave_window(&self) {
         mirror::leave_window();
+    }
+
+    pub fn send_remote_move(&self, device: &QString, dx: f64, dy: f64) {
+        let Some(id) = super::parse_device(device) else { return };
+        if !dx.is_finite() || !dy.is_finite() { return; }
+        let input = nectarlink_core::RemoteInput::Move { dx: dx as f32, dy: dy as f32 };
+        core_host::spawn(async move {
+            if let Some(node) = core_host::node() {
+                let _ = node.remote_input(id, input).await;
+            }
+        });
+    }
+
+    pub fn send_remote_button(&self, device: &QString, button: i32, down: bool) {
+        let Some(id) = super::parse_device(device) else { return };
+        let btn = match button {
+            2 => nectarlink_core::MouseButton::Right,
+            3 => nectarlink_core::MouseButton::Middle,
+            _ => nectarlink_core::MouseButton::Left,
+        };
+        let action = if down {
+            nectarlink_core::ButtonAction::Down
+        } else {
+            nectarlink_core::ButtonAction::Up
+        };
+        let input = nectarlink_core::RemoteInput::Button { button: btn, action };
+        core_host::spawn(async move {
+            if let Some(node) = core_host::node() {
+                let _ = node.remote_input(id, input).await;
+            }
+        });
+    }
+
+    pub fn send_remote_scroll(&self, device: &QString, dx: f64, dy: f64) {
+        let Some(id) = super::parse_device(device) else { return };
+        if !dx.is_finite() || !dy.is_finite() { return; }
+        let input = nectarlink_core::RemoteInput::Scroll { dx: dx as f32, dy: dy as f32 };
+        core_host::spawn(async move {
+            if let Some(node) = core_host::node() {
+                let _ = node.remote_input(id, input).await;
+            }
+        });
+    }
+
+    pub fn send_remote_key(&self, device: &QString, key: &QString) {
+        let Some(id) = super::parse_device(device) else { return };
+        let key_str = String::from(key);
+        if key_str.is_empty() { return; }
+        let input = nectarlink_core::RemoteInput::Key { key: key_str, mods: Vec::new() };
+        core_host::spawn(async move {
+            if let Some(node) = core_host::node() {
+                let _ = node.remote_input(id, input).await;
+            }
+        });
+    }
+
+    pub fn send_remote_text(&self, device: &QString, text: &QString) {
+        let Some(id) = super::parse_device(device) else { return };
+        let t = String::from(text);
+        if t.is_empty() { return; }
+        let input = nectarlink_core::RemoteInput::Text { text: t };
+        core_host::spawn(async move {
+            if let Some(node) = core_host::node() {
+                let _ = node.remote_input(id, input).await;
+            }
+        });
     }
 }
 
