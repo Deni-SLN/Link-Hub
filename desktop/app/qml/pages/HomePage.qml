@@ -3330,7 +3330,7 @@ Item {
                 title: qsTr("One Mouse")
                 subtitle: activeHere ? qsTr("Aktif · tepi kiri") : qsTr("Geser ke tepi kiri")
                 iconPath: Icons.mirror
-                feature: pcHome.feature("mirroring.control")
+                feature: pcHome.feature("pc.mirror")
                 active: activeHere
                 onClicked: {
                     if (activeHere) {
@@ -3347,7 +3347,7 @@ Item {
                 title: qsTr("Keyboard")
                 subtitle: Mirror.keyboardDevice === pcHome.deviceId ? qsTr("Aktif") : qsTr("Ketik jarak jauh")
                 iconPath: Icons.keyboard
-                feature: pcHome.feature("mirroring.control")
+                feature: pcHome.feature("pc.mirror")
                 active: Mirror.keyboardDevice === pcHome.deviceId
                 onClicked: Mirror.toggleKeyboard(pcHome.deviceId)
             }
