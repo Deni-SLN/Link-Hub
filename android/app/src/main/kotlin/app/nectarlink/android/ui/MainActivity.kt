@@ -863,7 +863,7 @@ private fun App(
                     TwinBottomDest(
                         label = stringResource(R.string.settings_language_more),
                         icon = TwinIcons.more,
-                        selected = tab == Tab.More || tab == Tab.Settings,
+                        selected = tab == Tab.More || (!wide && tab == Tab.Settings),
                         dot = webcamSession.active || recorderSession.active,
                         onClick = { tab = Tab.More },
                     ),

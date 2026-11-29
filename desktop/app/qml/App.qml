@@ -51,6 +51,8 @@ QtObject {
         ShelfWindow {}
     }
 
+    EdgeFlowWindow {}
+
     function syncShelfWindow() {
         if (AppController.shelfOpen) {
             trayTrimTimer.stop()

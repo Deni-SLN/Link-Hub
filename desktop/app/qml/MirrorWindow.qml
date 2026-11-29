@@ -924,7 +924,9 @@ Window {
             wrapMode: Text.WordWrap
             role: "bodySmall"
             color: "white"
-            text: qsTr("To control the phone, turn on Control from your PC in LinkHub's settings on the phone.")
+            text: win.info.powerButtons === false
+                ? qsTr("Untuk mengontrol PC ini, aktifkan 'Remote mouse, keyboard & Deck' di Pengaturan → Perangkat pada PC tujuan.")
+                : qsTr("To control the phone, turn on Control from your PC in LinkHub's settings on the phone.")
         }
         Button {
             id: notifyPhoneBtn
