@@ -95,6 +95,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
@@ -704,6 +705,106 @@ fun HomeScreen(
                         onClick = { selectedDeviceFilter = "ALL" },
                         label = { Text("Semua (${state.devices.size})") },
                     )
+                }
+            }
+        }
+        val activeDevice = state.devices.firstOrNull { it.id == activeFilter }
+            ?: state.devices.firstOrNull { it.online }
+            ?: state.devices.firstOrNull()
+        if (state.devices.isNotEmpty()) {
+            item(key = "home_quick_hub", contentType = "quick_hub") {
+                val quickContext = LocalContext.current
+                val quickFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                    val targetId = activeDevice?.id
+                    if (uris.isNotEmpty() && targetId != null) {
+                        onSendFiles(targetId, uris)
+                    }
+                }
+                val onlineTotal = state.devices.count { it.online }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Ekosistem Terhubung summary pill card
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = DeckGridIcon,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "Ekosistem Terhubung",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "$onlineTotal dari ${state.devices.size} perangkat online",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    // Aksi Cepat (4-tile 1-tap bar for active device)
+                    if (activeDevice != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            QuickHubTile(
+                                label = "Kirim File",
+                                icon = SendArrowIcon,
+                                enabled = activeDevice.online,
+                                onClick = { quickFilePicker.launch(arrayOf("*/*")) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            QuickHubTile(
+                                label = "Papan Klip",
+                                icon = ClipboardIcon,
+                                enabled = activeDevice.online,
+                                onClick = {
+                                    quickContext.startActivity(
+                                        SendActivity.sendClipboardIntent(quickContext, activeDevice.id),
+                                    )
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            QuickHubTile(
+                                label = "Layar",
+                                icon = RemotePcIcon,
+                                enabled = activeDevice.online && !activeDevice.isAndroid,
+                                onClick = { onRemote(activeDevice.id) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            QuickHubTile(
+                                label = "Deringkan",
+                                icon = BellIcon,
+                                enabled = activeDevice.online,
+                                onClick = { onRing(activeDevice.id, activeDevice.id !in state.ringingDevices) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -4074,4 +4175,50 @@ private fun queueKindLabel(kind: FfiQueueKind): Int = when (kind) {
     FfiQueueKind.RECORDING -> R.string.queue_kind_recording
     FfiQueueKind.TASK_NOTIFY -> R.string.queue_kind_task_alert
     FfiQueueKind.CAMERA_REQUEST -> R.string.queue_kind_camera_request
+}
+
+@Composable
+private fun QuickHubTile(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 0.14f else 0.06f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
