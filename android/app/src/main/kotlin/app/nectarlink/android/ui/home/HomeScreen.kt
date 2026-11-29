@@ -256,6 +256,7 @@ fun HomeScreen(
     var showTimeline by remember { mutableStateOf(false) }
     var browseFilesPcId by remember { mutableStateOf<String?>(null) }
     var pulsingTarget by remember { mutableStateOf<GuideHighlightTarget?>(null) }
+    var selectedDeviceFilter by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     // Keep a screen of cards composed on each side, so scrolling back does not rebuild them.
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState(
@@ -664,7 +665,51 @@ fun HomeScreen(
                 )
             }
         }
-        items(state.devices.filter { !it.isAndroid }, key = { it.id }, contentType = { "pc_card" }) { device ->
+        val activeFilter = when {
+            state.devices.size <= 1 -> "ALL"
+            selectedDeviceFilter == "ALL" -> "ALL"
+            selectedDeviceFilter != null && state.devices.any { it.id == selectedDeviceFilter } -> selectedDeviceFilter!!
+            else -> (state.devices.firstOrNull { it.online } ?: state.devices.firstOrNull())?.id ?: "ALL"
+        }
+        if (state.devices.size > 1) {
+            item(key = "home_device_strip", contentType = "device_strip") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    state.devices.forEach { dev ->
+                        val selected = activeFilter == dev.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { selectedDeviceFilter = dev.id },
+                            label = { Text(dev.name, maxLines = 1) },
+                            leadingIcon = {
+                                Box(
+                                    Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (dev.online) Color(0xFF22C55E)
+                                            else MaterialTheme.colorScheme.outlineVariant,
+                                        ),
+                                )
+                            },
+                        )
+                    }
+                    FilterChip(
+                        selected = activeFilter == "ALL",
+                        onClick = { selectedDeviceFilter = "ALL" },
+                        label = { Text("Semua (${state.devices.size})") },
+                    )
+                }
+            }
+        }
+        val visiblePcs = state.devices.filter { !it.isAndroid && (activeFilter == "ALL" || it.id == activeFilter) }
+        val visiblePeers = state.devices.filter { it.isAndroid && (activeFilter == "ALL" || it.id == activeFilter) }
+        items(visiblePcs, key = { it.id }, contentType = { "pc_card" }) { device ->
             Box(
                 modifier = Modifier.guideHighlightRing(
                     highlighted = pulsingTarget == GuideHighlightTarget.HOME_PC_CARD ||
@@ -696,7 +741,7 @@ fun HomeScreen(
             }
         }
         // Another phone or tablet paired with this one.
-        items(state.devices.filter { it.isAndroid }, key = { it.id }, contentType = { "peer_card" }) { device ->
+        items(visiblePeers, key = { it.id }, contentType = { "peer_card" }) { device ->
             PeerCard(
                 device = device,
                 ringing = device.id in state.ringingDevices,

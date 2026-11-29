@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -251,7 +252,12 @@ fun TwinCard(
                     spotColor = Color.Black.copy(alpha = if (pal.dark) 0.25f else 0.06f),
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .background(pal.card),
+                .background(pal.card)
+                .border(
+                    width = 1.dp,
+                    color = pal.line.copy(alpha = if (pal.dark) 0.55f else 0.75f),
+                    shape = RoundedCornerShape(22.dp),
+                ),
             content = content,
         )
     }
@@ -1158,6 +1164,7 @@ fun TwinMeshTab(
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Box(
                                 Modifier
@@ -1290,7 +1297,7 @@ fun TwinMeshTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
-                            .padding(start = 62.dp, end = 18.dp, bottom = 12.dp),
+                            .padding(start = 18.dp, end = 18.dp, bottom = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         TwinPillButton(
