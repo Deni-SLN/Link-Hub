@@ -360,7 +360,12 @@ Window {
         }
     }
 
-    readonly property bool expanded: !dropZoneOpen && (pillHover.hovered || (Preferences.nectarIslandCalls && PhoneCall.active && PhoneCall.ringing))
+    property bool pinned: false
+    readonly property string activeTargetId: {
+        if (Preferences.phoneBeside.length > 0) return Preferences.phoneBeside
+        return DeviceList.count > 0 ? DeviceList.deviceIdAt(0) : ""
+    }
+    readonly property bool expanded: !dropZoneOpen && (pinned || pillHover.hovered || (Preferences.nectarIslandCalls && PhoneCall.active && PhoneCall.ringing))
     readonly property real pillWidth: dropZoneOpen ? 516 : (expanded ? 380 : (mode === "idle" ? 204 : 310))
     readonly property real pillHeight: dropZoneOpen ? 132 : (expanded ? 88 : (mode === "idle" ? 26 : 30))
     width: Math.ceil(pillWidth + 12)
@@ -385,8 +390,13 @@ Window {
             return qsTr("%1 phone notification(s)").arg(NotificationList.count)
         if (mode === "waiting")
             return qsTr("%1 waiting").arg(TransferList.waitingCount)
+        if (Mirror.airMouseDevice.length > 0) {
+            const r = DeviceList.rowOf(Mirror.airMouseDevice)
+            const nm = r >= 0 ? DeviceList.deviceNameAt(r) : "PC"
+            return qsTr("One Mouse → %1").arg(nm)
+        }
         return DeviceList.count > 0
-            ? qsTr("LinkHub · %1 perangkat").arg(DeviceList.count)
+            ? qsTr("LinkHub · %1 · %2 perangkat").arg(Qt.formatDate(new Date(), "ddd d MMM")).arg(DeviceList.count)
             : qsTr("LinkHub Island · Siap")
     }
 
@@ -1329,6 +1339,57 @@ Window {
                             onTapped: {
                                 AppController.startContinuityCamera("scan")
                                 islandWin.dropFeedbackText = qsTr("Membuka pemindai dokumen di HP…")
+                                dropFeedbackTimer.restart()
+                            }
+                        }
+                    }
+
+                    // 1-Click One Mouse & Keyboard (SelaBar-style quick notch action)
+                    Rectangle {
+                        width: 24; height: 24; radius: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: islandWin.activeTargetId.length > 0
+                        color: Mirror.airMouseDevice.length > 0
+                            ? Theme.primary
+                            : (airMouseHover.hovered ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.45) : Qt.rgba(1, 1, 1, 0.10))
+                        Icon {
+                            anchors.centerIn: parent
+                            width: 12; height: 12
+                            path: Icons.keyboard
+                            color: "#FFFFFF"
+                        }
+                        HoverHandler { id: airMouseHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                if (Mirror.airMouseDevice.length > 0) {
+                                    Mirror.stopAirMouse()
+                                } else if (islandWin.activeTargetId.length > 0) {
+                                    islandWin.dropZoneOpen = false
+                                    Mirror.startAirMouse(islandWin.activeTargetId)
+                                }
+                            }
+                        }
+                    }
+
+                    // 1-Click Pin Notch (SelaBar-style pin)
+                    Rectangle {
+                        width: 24; height: 24; radius: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: islandWin.pinned
+                            ? Theme.primary
+                            : (pinHover.hovered ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.45) : Qt.rgba(1, 1, 1, 0.10))
+                        Txt {
+                            anchors.centerIn: parent
+                            size: 10
+                            weight: Font.Bold
+                            color: "#FFFFFF"
+                            text: islandWin.pinned ? "●" : "○"
+                        }
+                        HoverHandler { id: pinHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            onTapped: {
+                                islandWin.pinned = !islandWin.pinned
+                                islandWin.dropFeedbackText = islandWin.pinned ? qsTr("Notch disematkan") : qsTr("Sematkan dilepas")
                                 dropFeedbackTimer.restart()
                             }
                         }
