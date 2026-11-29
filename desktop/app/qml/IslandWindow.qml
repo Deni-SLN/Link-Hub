@@ -852,7 +852,24 @@ Window {
                         }
                     }
 
-                    // Transfer percentage pill
+                    // Transfer speed badge (airbridge-style green pill) + percentage
+                    Rectangle {
+                        visible: islandWin.mode === "transfer" && !islandWin.transferJustFinished && islandWin.activeTransferRate > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 18
+                        width: speedPillTxt.implicitWidth + 10
+                        radius: 9
+                        color: Qt.rgba(1, 1, 1, 0.12)
+                        Txt {
+                            id: speedPillTxt
+                            anchors.centerIn: parent
+                            role: "caption"
+                            size: 10
+                            weight: Font.DemiBold
+                            color: "#34D399"
+                            text: islandWin.formatRate(islandWin.activeTransferRate)
+                        }
+                    }
                     Txt {
                         visible: islandWin.mode === "transfer" && !islandWin.transferJustFinished
                         anchors.verticalCenter: parent.verticalCenter

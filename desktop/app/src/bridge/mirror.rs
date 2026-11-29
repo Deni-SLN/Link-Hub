@@ -50,6 +50,8 @@ pub mod qobject {
         #[qproperty(QString, apps_error, cxx_name = "appsError")]
         /// Device ID currently receiving PC keyboard input without screen mirroring, or "".
         #[qproperty(QString, keyboard_device, cxx_name = "keyboardDevice")]
+        /// Device ID currently controlled via cross-OS One Mouse & Keyboard, or "".
+        #[qproperty(QString, air_mouse_device, cxx_name = "airMouseDevice")]
         type Mirror = super::MirrorRust;
     }
 
@@ -205,14 +207,22 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "sendRemoteScroll"]
         fn send_remote_scroll(self: &Mirror, device: &QString, dx: f64, dy: f64);
-        /// Sends a key name to another PC.
+        /// Sends a key name with modifier bitmask (1=Ctrl, 2=Alt, 4=Shift, 8=Win) to another PC.
         #[qinvokable]
         #[cxx_name = "sendRemoteKey"]
-        fn send_remote_key(self: &Mirror, device: &QString, key: &QString);
+        fn send_remote_key(self: &Mirror, device: &QString, key: &QString, mods: i32);
         /// Sends typed text to another PC.
         #[qinvokable]
         #[cxx_name = "sendRemoteText"]
         fn send_remote_text(self: &Mirror, device: &QString, text: &QString);
+        /// Starts cross-OS One Mouse & Keyboard capture for `device`.
+        #[qinvokable]
+        #[cxx_name = "startAirMouse"]
+        fn start_air_mouse(self: Pin<&mut Mirror>, device: &QString);
+        /// Stops cross-OS One Mouse & Keyboard capture.
+        #[qinvokable]
+        #[cxx_name = "stopAirMouse"]
+        fn stop_air_mouse(self: Pin<&mut Mirror>);
     }
 }
 
@@ -227,6 +237,7 @@ pub struct MirrorRust {
     apps_state: QString,
     apps_error: QString,
     keyboard_device: QString,
+    air_mouse_device: QString,
 }
 
 impl cxx_qt::Initialize for qobject::Mirror {
@@ -682,11 +693,16 @@ impl qobject::Mirror {
         });
     }
 
-    pub fn send_remote_key(&self, device: &QString, key: &QString) {
+    pub fn send_remote_key(&self, device: &QString, key: &QString, mods: i32) {
         let Some(id) = super::parse_device(device) else { return };
         let key_str = String::from(key);
         if key_str.is_empty() { return; }
-        let input = nectarlink_core::RemoteInput::Key { key: key_str, mods: Vec::new() };
+        let mut key_mods = Vec::new();
+        if (mods & 1) != 0 { key_mods.push(nectarlink_core::KeyMod::Ctrl); }
+        if (mods & 2) != 0 { key_mods.push(nectarlink_core::KeyMod::Alt); }
+        if (mods & 4) != 0 { key_mods.push(nectarlink_core::KeyMod::Shift); }
+        if (mods & 8) != 0 { key_mods.push(nectarlink_core::KeyMod::Win); }
+        let input = nectarlink_core::RemoteInput::Key { key: key_str, mods: key_mods };
         core_host::spawn(async move {
             if let Some(node) = core_host::node() {
                 let _ = node.remote_input(id, input).await;
@@ -704,6 +720,14 @@ impl qobject::Mirror {
                 let _ = node.remote_input(id, input).await;
             }
         });
+    }
+
+    pub fn start_air_mouse(self: Pin<&mut Self>, device: &QString) {
+        self.set_air_mouse_device(device.clone());
+    }
+
+    pub fn stop_air_mouse(self: Pin<&mut Self>) {
+        self.set_air_mouse_device(QString::default());
     }
 }
 

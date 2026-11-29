@@ -14,9 +14,13 @@ Window {
     visible: DeviceList.count > 0
 
     property bool expanded: false
-    property bool capturing: false
-    property string capturingDeviceId: ""
-    property string capturingDeviceName: ""
+    readonly property bool capturing: Mirror.airMouseDevice.length > 0
+    readonly property string capturingDeviceId: Mirror.airMouseDevice
+    readonly property string capturingDeviceName: {
+        if (!capturing) return ""
+        const row = DeviceList.rowOf(Mirror.airMouseDevice)
+        return row >= 0 ? DeviceList.deviceNameAt(row) : ""
+    }
     readonly property var workArea: AppController.workArea()
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property real areaX: workArea && workArea.width ? workArea.x / dpr : Screen.virtualX
@@ -169,9 +173,7 @@ Window {
                             Preferences.phoneBeside = devItem.deviceId
                             AppController.currentDevice = devItem.index
                             if (devItem.online) {
-                                edgeWin.capturingDeviceId = devItem.deviceId
-                                edgeWin.capturingDeviceName = devItem.name
-                                edgeWin.capturing = true
+                                Mirror.startAirMouse(devItem.deviceId)
                             }
                             edgeWin.expanded = false
                         }
@@ -187,21 +189,21 @@ Window {
                 text: qsTr("Nonaktifkan Air Mouse Kiri")
                 onClicked: {
                     Preferences.phoneBeside = ""
-                    edgeWin.capturing = false
+                    Mirror.stopAirMouse()
                     edgeWin.expanded = false
                 }
             }
         }
     }
 
-    // Air Mouse (cross-OS extend) capture overlay: forwards mouse & keyboard directly to the target OS without screen mirroring.
+    // One Mouse & Keyboard (cross-OS extend) capture overlay: forwards mouse & keyboard directly to the target OS without screen mirroring.
     Window {
         id: airMouseCapture
         visible: edgeWin.capturing
         flags: Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
         visibility: edgeWin.capturing ? Window.FullScreen : Window.Hidden
         color: Qt.rgba(0.04, 0.08, 0.14, 0.06)
-        title: qsTr("LinkHub Air Mouse Capture")
+        title: qsTr("LinkHub One Mouse & Keyboard")
 
         onVisibleChanged: {
             if (visible) {
@@ -217,12 +219,18 @@ Window {
 
             Keys.onPressed: (event) => {
                 if (event.key === Qt.Key_Escape) {
-                    edgeWin.capturing = false
+                    Mirror.stopAirMouse()
                     event.accepted = true
                     return
                 }
                 const target = edgeWin.capturingDeviceId
                 if (!target) return
+                let mods = 0
+                if (event.modifiers & Qt.ControlModifier) mods |= 1
+                if (event.modifiers & Qt.AltModifier) mods |= 2
+                if (event.modifiers & Qt.ShiftModifier) mods |= 4
+                if (event.modifiers & Qt.MetaModifier) mods |= 8
+
                 let keyName = ""
                 if (event.key === Qt.Key_Backspace) keyName = "backspace"
                 else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) keyName = "enter"
@@ -236,8 +244,16 @@ Window {
                 else if (event.key === Qt.Key_End) keyName = "end"
                 else if (event.key === Qt.Key_PageUp) keyName = "pageup"
                 else if (event.key === Qt.Key_PageDown) keyName = "pagedown"
+                else if (event.key === Qt.Key_Space) keyName = "space"
+                else if ((mods & 1) || (mods & 2) || (mods & 8)) {
+                    if (event.key >= Qt.Key_A && event.key <= Qt.Key_Z) {
+                        keyName = String.fromCharCode(97 + (event.key - Qt.Key_A))
+                    } else if (event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
+                        keyName = String.fromCharCode(48 + (event.key - Qt.Key_0))
+                    }
+                }
                 if (keyName.length > 0) {
-                    Mirror.sendRemoteKey(target, keyName)
+                    Mirror.sendRemoteKey(target, keyName, mods)
                     event.accepted = true
                 } else if (event.text && event.text.length > 0) {
                     Mirror.sendRemoteText(target, event.text)
@@ -257,7 +273,7 @@ Window {
 
                 onPositionChanged: (mouse) => {
                     if (mouse.x >= width - 4) {
-                        edgeWin.capturing = false
+                        Mirror.stopAirMouse()
                         return
                     }
                     if (!hasLast) {
@@ -315,14 +331,14 @@ Window {
                         anchors.verticalCenter: parent.verticalCenter
                         role: "bodySmall"
                         color: "white"
-                        text: qsTr("Air Mouse → %1 · Geser ke tepi kanan atau tekan Esc untuk kembali").arg(edgeWin.capturingDeviceName)
+                        text: qsTr("One Mouse & Keyboard → %1 · Geser ke tepi kanan atau tekan Esc untuk kembali").arg(edgeWin.capturingDeviceName)
                     }
                     Button {
                         anchors.verticalCenter: parent.verticalCenter
                         size: "sm"
                         variant: "tonal"
                         text: qsTr("Keluar")
-                        onClicked: edgeWin.capturing = false
+                        onClicked: Mirror.stopAirMouse()
                     }
                 }
             }

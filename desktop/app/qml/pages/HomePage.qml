@@ -3324,32 +3324,25 @@ Item {
             }
             ActionTile {
                 id: pcOneMouseTile
-                readonly property bool activeHere: Preferences.phoneBeside === pcHome.deviceId
+                readonly property bool activeHere: Mirror.airMouseDevice === pcHome.deviceId || Preferences.phoneBeside === pcHome.deviceId
                 width: pcActions.tileWidth
                 deviceOnline: pcHome.online
-                title: qsTr("One Mouse")
-                subtitle: activeHere ? qsTr("Aktif · tepi kiri") : qsTr("Geser ke tepi kiri")
-                iconPath: Icons.mirror
+                title: qsTr("One Mouse & Keyboard")
+                subtitle: Mirror.airMouseDevice === pcHome.deviceId
+                    ? qsTr("Sedang aktif")
+                    : (Preferences.phoneBeside === pcHome.deviceId ? qsTr("Siap · klik untuk masuk") : qsTr("Kontrol lintas OS"))
+                iconPath: Icons.keyboard
                 feature: pcHome.feature("pc.mirror")
                 active: activeHere
                 onClicked: {
-                    if (activeHere) {
-                        Preferences.phoneBeside = ""
+                    Preferences.phoneBesideSide = "left"
+                    Preferences.phoneBeside = pcHome.deviceId
+                    if (Mirror.airMouseDevice === pcHome.deviceId) {
+                        Mirror.stopAirMouse()
                     } else {
-                        Preferences.phoneBesideSide = "left"
-                        Preferences.phoneBeside = pcHome.deviceId
+                        Mirror.startAirMouse(pcHome.deviceId)
                     }
                 }
-            }
-            ActionTile {
-                width: pcActions.tileWidth
-                deviceOnline: pcHome.online
-                title: qsTr("Keyboard")
-                subtitle: Mirror.keyboardDevice === pcHome.deviceId ? qsTr("Aktif") : qsTr("Ketik jarak jauh")
-                iconPath: Icons.keyboard
-                feature: pcHome.feature("pc.mirror")
-                active: Mirror.keyboardDevice === pcHome.deviceId
-                onClicked: Mirror.toggleKeyboard(pcHome.deviceId)
             }
             ActionTile {
                 width: pcActions.tileWidth
@@ -3359,74 +3352,6 @@ Item {
                 iconPath: Icons.folder
                 feature: pcHome.feature("pc.files")
                 onClicked: AppController.openPhoneStorage(pcHome.deviceId)
-            }
-        }
-
-        Card {
-            visible: Mirror.keyboardDevice === pcHome.deviceId
-            width: parent.width
-            Column {
-                width: parent.width
-                spacing: 8
-                Row {
-                    width: parent.width
-                    spacing: 8
-                    Icon {
-                        width: 16; height: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        path: Icons.keyboard
-                        color: Theme.primary
-                    }
-                    Txt {
-                        anchors.verticalCenter: parent.verticalCenter
-                        role: "title"
-                        size: 13
-                        text: qsTr("Keyboard jarak jauh ke %1").arg(pcHome.name)
-                    }
-                }
-                Rectangle {
-                    width: parent.width
-                    height: 36
-                    radius: Theme.radiusSm
-                    color: Theme.surfaceContainer
-                    border.width: 1
-                    border.color: pcRemoteKbInput.activeFocus ? Theme.primary : Theme.outlineVariant
-                    TextInput {
-                        id: pcRemoteKbInput
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        anchors.rightMargin: 10
-                        verticalAlignment: TextInput.AlignVCenter
-                        color: Theme.surfaceContent
-                        font.pixelSize: 13
-                        clip: true
-                        Txt {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: pcRemoteKbInput.text.length === 0
-                            muted: true
-                            role: "bodySmall"
-                            text: qsTr("Ketik di sini untuk mengirim ke %1…").arg(pcHome.name)
-                        }
-                        onTextEdited: {
-                            if (text.length > 0) {
-                                Mirror.keyboardText(pcHome.deviceId, text)
-                                text = ""
-                            }
-                        }
-                        Keys.onPressed: (event) => {
-                            if (event.key === Qt.Key_Backspace) {
-                                Mirror.keyboardPress(pcHome.deviceId, "backspace")
-                                event.accepted = true
-                            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                Mirror.keyboardPress(pcHome.deviceId, "enter")
-                                event.accepted = true
-                            } else if (event.key === Qt.Key_Escape) {
-                                Mirror.stopKeyboard()
-                                event.accepted = true
-                            }
-                        }
-                    }
-                }
             }
         }
 

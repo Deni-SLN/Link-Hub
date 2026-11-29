@@ -441,6 +441,8 @@ Window {
             }
             onPressed: (mouse) => {
                 video.forceActiveFocus()
+                if (win.info.isPc === true)
+                    return
                 if (win.zooming)
                     return
                 if (!win.canControl) {
@@ -892,7 +894,7 @@ Window {
         anchors.margins: 12
         height: Math.max(hint.implicitHeight + 20, 48)
         radius: Theme.radiusMd
-        visible: win.phase === "showing" && video.frameSize.width > 0 && !win.canControl && !win.info.app && !hintClose.closed
+        visible: win.phase === "showing" && video.frameSize.width > 0 && !win.canControl && !win.info.app && !hintClose.closed && win.info.isPc !== true
         color: Qt.rgba(0, 0, 0, 0.72)
 
         SequentialAnimation {

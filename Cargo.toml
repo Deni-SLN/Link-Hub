@@ -17,7 +17,7 @@ members = [
 exclude = ["third_party"]
 
 [workspace.package]
-version = "0.2.5"
+version = "0.2.6"
 edition = "2024"
 rust-version = "1.97"
 authors = ["Deni-SLN <deniofficial123@gmail.com>"]
