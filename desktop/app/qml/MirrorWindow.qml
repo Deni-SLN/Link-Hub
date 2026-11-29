@@ -924,7 +924,7 @@ Window {
             wrapMode: Text.WordWrap
             role: "bodySmall"
             color: "white"
-            text: win.info.powerButtons === false
+            text: win.info.isPc === true
                 ? qsTr("Untuk mengontrol PC ini, aktifkan 'Remote mouse, keyboard & Deck' di Pengaturan → Perangkat pada PC tujuan.")
                 : qsTr("To control the phone, turn on Control from your PC in LinkHub's settings on the phone.")
         }
@@ -935,7 +935,7 @@ Window {
             anchors.verticalCenter: parent.verticalCenter
             variant: "tonal"
             size: "sm"
-            text: qsTr("Notify phone")
+            text: win.info.isPc === true ? qsTr("Minta izin") : qsTr("Notify phone")
             onClicked: Mirror.requestControl(win.mirrorKey)
         }
         IconButton {

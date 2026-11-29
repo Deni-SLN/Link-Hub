@@ -230,7 +230,7 @@ impl qobject::Mirror {
         let windows: Vec<serde_json::Value> = mirror::windows()
             .into_iter()
             .map(|(window, shown)| {
-                let (control, can_screen_off, name) = hub.read(|s| {
+                let (control, can_screen_off, is_pc, name) = hub.read(|s| {
                     // The screen needs control turned on; app windows are Elevated already.
                     let feature = if window.session == MIRROR_SCREEN {
                         "mirroring.control"
@@ -241,7 +241,8 @@ impl qobject::Mirror {
                     let control = matrix.and_then(|m| m.state(feature)) == Some(FeatureState::Available);
                     let can_screen_off = matrix.and_then(|m| m.state("mirroring.app_windows"))
                         == Some(FeatureState::Available);
-                    (control, can_screen_off, s.name_of(&window.device).unwrap_or_default())
+                    let is_pc = matrix.and_then(|m| m.state("pc.mirror")).is_some();
+                    (control, can_screen_off, is_pc, s.name_of(&window.device).unwrap_or_default())
                 });
                 let power_buttons = mirror::power_matters(&window);
                 let (phase, reason) = match shown.phase {
@@ -273,6 +274,7 @@ impl qobject::Mirror {
                     "phase": phase,
                     "reason": reason,
                     "canControl": control,
+                    "isPc": is_pc,
                     // An app window has the phone's sound while it plays here (#121).
                     "sound": if window.session == MIRROR_SCREEN {
                         mirror::has_sound(&window.device)
