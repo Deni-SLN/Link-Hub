@@ -10,6 +10,7 @@ use cxx_qt_lib::{QList, QString, QUrl, QVariant};
 use nectarlink_core::{FeatureState, MIRROR_SCREEN, MirrorInput};
 
 use crate::{
+    core_host,
     i18n::tr,
     mirror::{self, Apps, Phase, Window},
     state::Changes,
