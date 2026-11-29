@@ -1019,6 +1019,7 @@ private fun App(
                                     onRing = core::ring,
                                     onRefresh = core::refresh,
                                     onPairNew = { pairing = true },
+                                    onUnpair = core::unpair,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 Tab.Screen -> TwinScreenControlTab(

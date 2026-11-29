@@ -1101,6 +1101,7 @@ fun TwinMeshTab(
     onRing: (id: String, on: Boolean) -> Unit,
     onRefresh: () -> Unit,
     onPairNew: () -> Unit,
+    onUnpair: (id: String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val pal = LocalTwinPalette.current
@@ -1108,6 +1109,7 @@ fun TwinMeshTab(
     val allDevices = state.devices
     val onlineCount = allDevices.count { it.online }
     var pendingPickerId by remember { mutableStateOf<String?>(null) }
+    var confirmKickDevice by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val id = pendingPickerId
@@ -1287,6 +1289,7 @@ fun TwinMeshTab(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(start = 62.dp, end = 18.dp, bottom = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -1306,10 +1309,40 @@ fun TwinMeshTab(
                             enabled = dev.online,
                             onClick = { onRing(dev.id, true) },
                         )
+                        TwinPillButton(
+                            label = stringResource(R.string.action_unpair),
+                            onClick = { confirmKickDevice = dev.id to dev.name },
+                        )
                     }
                 }
             }
         }
+    }
+
+    confirmKickDevice?.let { (targetId, targetName) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmKickDevice = null },
+            title = { Text(text = "${stringResource(R.string.action_unpair)} $targetName?") },
+            text = { Text(text = "$targetName akan diputuskan dan dihapus dari ekosistem Mesh perangkat ini.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onUnpair(targetId)
+                        confirmKickDevice = null
+                    },
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_unpair),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmKickDevice = null }) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }
 
