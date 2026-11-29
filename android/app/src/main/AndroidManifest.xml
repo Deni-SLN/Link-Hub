@@ -69,8 +69,6 @@
         android:usesPermissionFlags="neverForLocation" />
     <!-- Installing its own updates from GitHub releases (the user allows it once). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Updates of NectarLink itself without a prompt (Android 12+), when turned on in Settings. -->
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Calls, shown on paired PCs, with the caller's number and contact
          (asked for in the app). The call itself stays on the phone. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -132,7 +130,7 @@
 
     <application
         android:name=".NectarlinkApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -299,10 +297,11 @@
             android:name=".banking.BankingPause$ResumeReceiver"
             android:exported="false" />
 
-        <!-- The PC's mouse and keyboard on the mirrored screen (Assist); the
-             user turns it on in Android's accessibility settings. -->
+        <!-- The PC's mouse and keyboard on the mirrored screen (Assist); disabled by
+             default so mobile banking apps do not flag an active AccessibilityService. -->
         <service
             android:name=".mirror.InputService"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/input_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

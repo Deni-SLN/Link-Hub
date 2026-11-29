@@ -78,6 +78,9 @@ class ConnectionService : LifecycleService() {
                     if (ready && status.paired == 0) {
                         stopSelf()
                     } else {
+                        hasOfflinePeer = status.connected.size < status.paired
+                        val interactive = getSystemService(PowerManager::class.java)?.isInteractive != false
+                        setDiscoveryLock(interactive)
                         getSystemService(NotificationManager::class.java)
                             .notify(ONGOING_ID, ongoingNotification(status))
                     }
@@ -163,8 +166,12 @@ class ConnectionService : LifecycleService() {
      * and its PCs reach each other at the addresses they last had; a pairing
      * screen holds a lock of its own.
      */
+    @Volatile
+    private var hasOfflinePeer: Boolean = true
+
     private fun setDiscoveryLock(on: Boolean) {
-        multicastLock?.runCatching { if (on) { if (!isHeld) acquire() } else if (isHeld) release() }
+        val needMulticast = on && hasOfflinePeer
+        multicastLock?.runCatching { if (needMulticast) { if (!isHeld) acquire() } else if (isHeld) release() }
         (application as? NectarlinkApplication)?.core?.onScreenInteractiveChanged(on)
     }
 
@@ -311,9 +318,9 @@ class ConnectionService : LifecycleService() {
         private const val TAG = "Nectarlink"
         private const val UPDATE_WAKE_MS = 6L * 3600 * 1000
         /** How often to look at the app in front while the screen is on and Pause for banking apps is set up. */
-        private const val BANKING_POLL_MS = 800L
+        private const val BANKING_POLL_MS = 2_500L
         /** Screen off, or Pause for banking apps is not set up. */
-        private const val BANKING_IDLE_MS = 15_000L
+        private const val BANKING_IDLE_MS = 60_000L
         private const val ONGOING_ID = 1
         private const val RINGING_ID = 2
         private const val CHANNEL_CONNECTION = "connection"
