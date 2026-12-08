@@ -28,6 +28,14 @@
 #include <QtQml/QQmlEngine>
 #include <QtQuick/QQuickWindow>
 
+namespace {
+inline std::string qstringToStdUtf8(const QString &s)
+{
+    const QByteArray utf8 = s.toUtf8();
+    return std::string(utf8.constData(), static_cast<size_t>(utf8.size()));
+}
+}
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -331,7 +339,7 @@ rust::Vec<rust::String> system_ui_languages()
 {
     rust::Vec<rust::String> out;
     for (const QString &tag : QLocale::system().uiLanguages())
-        out.push_back(rust::String(tag.toStdString()));
+        out.push_back(rust::String(qstringToStdUtf8(tag)));
     return out;
 }
 
@@ -417,7 +425,7 @@ rust::String translate(rust::Str context, rust::Str text)
 {
     const std::string c(context.data(), context.size());
     const std::string t(text.data(), text.size());
-    return rust::String(QCoreApplication::translate(c.c_str(), t.c_str()).toStdString());
+    return rust::String(qstringToStdUtf8(QCoreApplication::translate(c.c_str(), t.c_str())));
 }
 
 rust::Vec<uint8_t> decode_image(rust::Slice<const uint8_t> bytes)
@@ -1251,10 +1259,10 @@ bool linux_clipboard_read(
             }
 
             if (mime->hasText()) {
-                outText = mime->text().toStdString();
+                outText = qstringToStdUtf8(mime->text());
             }
             if (mime->hasHtml()) {
-                outHtml = mime->html().toStdString();
+                outHtml = qstringToStdUtf8(mime->html());
             }
             if (mime->hasFormat(QStringLiteral("text/rtf"))) {
                 const QByteArray r = mime->data(QStringLiteral("text/rtf"));
@@ -1304,7 +1312,7 @@ rust::Vec<rust::String> linux_clipboard_read_files()
                     if (u.isLocalFile()) {
                         const QString local = u.toLocalFile();
                         if (!local.isEmpty() && QFileInfo::exists(local))
-                            paths.push_back(local.toStdString());
+                            paths.push_back(qstringToStdUtf8(local));
                     }
                 }
             }
@@ -1320,7 +1328,7 @@ rust::Vec<rust::String> linux_clipboard_read_files()
                                 if (u.isLocalFile()) {
                                     const QString local = u.toLocalFile();
                                     if (!local.isEmpty() && QFileInfo::exists(local))
-                                        paths.push_back(local.toStdString());
+                                        paths.push_back(qstringToStdUtf8(local));
                                 }
                             }
                         }

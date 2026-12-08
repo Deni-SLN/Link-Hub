@@ -972,6 +972,42 @@ private fun DeskClockDisplay() {
     val timeText = remember(minuteKey, locale) { timeFormat.format(Date(minuteKey * 60_000L)) }
     val dateText = remember(minuteKey, locale) { dateFormat.format(Date(minuteKey * 60_000L)) }
     val secText = remember(secondKey, locale) { secFormat.format(Date(secondKey * 1_000L)) }
+    val hourOfDay = remember(minuteKey) {
+        java.util.Calendar.getInstance().apply { timeInMillis = minuteKey * 60_000L }.get(java.util.Calendar.HOUR_OF_DAY)
+    }
+    val greeting = when (hourOfDay) {
+        in 4..10 -> "Selamat Pagi"
+        in 11..14 -> "Selamat Siang"
+        in 15..17 -> "Selamat Sore"
+        else -> "Selamat Malam"
+    }
+
+    var focusRunning by remember { mutableStateOf(false) }
+    var focusBreak by remember { mutableStateOf(false) }
+    var focusRemainingSec by remember { mutableStateOf(25 * 60) }
+    LaunchedEffect(focusRunning) {
+        while (focusRunning) {
+            delay(1_000L)
+            if (focusRemainingSec > 0) {
+                focusRemainingSec -= 1
+            } else {
+                focusBreak = !focusBreak
+                focusRemainingSec = if (focusBreak) 5 * 60 else 25 * 60
+            }
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = Color(0xFF1F2937).copy(alpha = 0.72f),
+    ) {
+        Text(
+            text = greeting,
+            style = MaterialTheme.typography.labelMedium,
+            color = Color(0xFF93C5FD),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+        )
+    }
 
     Row(
         verticalAlignment = Alignment.Bottom,
@@ -1000,4 +1036,46 @@ private fun DeskClockDisplay() {
         style = MaterialTheme.typography.titleMedium,
         color = Color(0xFF9CA3AF),
     )
+
+    // PhoneBox-style compact Pomodoro / Focus timer pill
+    val fMin = focusRemainingSec / 60
+    val fSec = focusRemainingSec % 60
+    val focusLabel = String.format(locale, "%02d:%02d", fMin, fSec)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            onClick = { focusRunning = !focusRunning },
+            shape = RoundedCornerShape(999.dp),
+            color = if (focusRunning) Color(0xFF1D4ED8).copy(alpha = 0.35f) else Color(0xFF1F2937).copy(alpha = 0.75f),
+            border = BorderStroke(1.dp, if (focusRunning) Color(0xFF60A5FA) else Color(0xFF374151)),
+        ) {
+            Text(
+                text = (if (focusBreak) "Istirahat " else "Fokus ") + focusLabel + (if (focusRunning) " · Jeda" else " · Mulai"),
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = FontFamily.Monospace,
+                color = Color(0xFFE5E7EB),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
+        if (focusRunning || focusRemainingSec != (if (focusBreak) 5 * 60 else 25 * 60)) {
+            Surface(
+                onClick = {
+                    focusRunning = false
+                    focusBreak = false
+                    focusRemainingSec = 25 * 60
+                },
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFF1F2937).copy(alpha = 0.75f),
+            ) {
+                Text(
+                    text = "Reset",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color(0xFF9CA3AF),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+        }
+    }
 }
