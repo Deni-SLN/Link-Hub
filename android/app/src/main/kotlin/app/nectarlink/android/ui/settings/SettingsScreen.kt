@@ -1461,7 +1461,7 @@ private fun ControlAccess(on: Boolean) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val open = { runCatching { context.startActivity(InputService.settingsIntent()) }.let {} }
+        val open = { runCatching { context.startActivity(InputService.settingsIntent(context)) }.let {} }
         if (on) {
             OutlinedButton(onClick = open) { Text(stringResource(R.string.action_manage)) }
         } else {

@@ -1137,9 +1137,9 @@ private fun PermissionsStepContent(
             optional = true,
             granted = state.inputAccess || state.elevated,
             onGrant = {
-                runCatching { context.startActivity(InputService.settingsIntent()) }
+                runCatching { context.startActivity(InputService.settingsIntent(context)) }
             },
-            onManage = { runCatching { context.startActivity(InputService.settingsIntent()) } },
+            onManage = { runCatching { context.startActivity(InputService.settingsIntent(context)) } },
             restrictable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
         ),
     )
@@ -1774,7 +1774,7 @@ private fun PowerLevelStepContent(
                     if (state.inputAccess) R.string.walkthrough_power_assist_manage else R.string.walkthrough_power_assist_open,
                 ),
                 onAction = {
-                    runCatching { context.startActivity(InputService.settingsIntent()) }
+                    runCatching { context.startActivity(InputService.settingsIntent(context)) }
                 },
             )
 

@@ -431,7 +431,7 @@ fun HomeScreen(
                         null
                     },
                     onSecondaryAction = if (!controlReady) {
-                        { runCatching { context.startActivity(InputService.settingsIntent()) } }
+                        { runCatching { context.startActivity(InputService.settingsIntent(context)) } }
                     } else {
                         null
                     },
@@ -644,7 +644,7 @@ fun HomeScreen(
                     title = stringResource(R.string.remote_input_requested_title),
                     text = stringResource(R.string.remote_input_requested_text),
                 ) {
-                    runCatching { context.startActivity(InputService.settingsIntent()) }
+                    runCatching { context.startActivity(InputService.settingsIntent(context)) }
                 }
             }
         }
@@ -1385,7 +1385,7 @@ private fun PermissionsSetupCard(
                         stringResource(R.string.control_title),
                         stringResource(R.string.control_off),
                     ) {
-                        runCatching { context.startActivity(InputService.settingsIntent()) }
+                        runCatching { context.startActivity(InputService.settingsIntent(context)) }
                     }
                 }
                 if (!state.smsAccess) {

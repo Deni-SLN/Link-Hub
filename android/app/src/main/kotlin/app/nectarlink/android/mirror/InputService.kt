@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Path
 import android.os.Build
 import android.os.Bundle
@@ -484,9 +485,20 @@ class InputService : AccessibilityService() {
             return enabled.split(':').any { ComponentName.unflattenFromString(it) == me }
         }
 
-        /** Android's accessibility settings, where the user turns it on. */
-        fun settingsIntent(): android.content.Intent =
-            android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        /** Enables the InputService component so it appears in Android's accessibility settings, then opens them. */
+        fun settingsIntent(context: Context? = null): android.content.Intent {
+            if (context != null) {
+                runCatching {
+                    context.packageManager.setComponentEnabledSetting(
+                        ComponentName(context, InputService::class.java),
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP,
+                    )
+                }
+            }
+            return android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
     }
 }
 
