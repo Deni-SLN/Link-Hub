@@ -1347,6 +1347,8 @@ pub(crate) fn resolve_key(key: &str) -> Option<(String, &'static [KeyMod])> {
         "redo" => ("y", CTRL),
         "select_all" => ("a", CTRL),
         "task_view" => ("Tab", WIN),
+        "zoom_in" => ("equal", CTRL),
+        "zoom_out" => ("minus", CTRL),
         "enter" | "return" => ("Return", NONE),
         "backspace" => ("BackSpace", NONE),
         "tab" => ("Tab", NONE),

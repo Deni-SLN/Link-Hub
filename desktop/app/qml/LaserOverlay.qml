@@ -8,19 +8,25 @@ import app.nectarlink
 Window {
     id: overlay
 
-    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    readonly property bool onWayland: Qt.platform.pluginName.indexOf("wayland") !== -1
+
+    flags: (onWayland ? Qt.BypassWindowManagerHint : Qt.Tool)
+        | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
         | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus
     color: "transparent"
-    width: 56
-    height: 56
+    width: onWayland ? Math.max(1, Screen.width) : 56
+    height: onWayland ? Math.max(1, Screen.height) : 56
     visible: dotRoot.opacity > 0.01
 
-    x: Math.round(Screen.virtualX + AppController.laserX * Math.max(1, Screen.width) - width / 2)
-    y: Math.round(Screen.virtualY + AppController.laserY * Math.max(1, Screen.height) - height / 2)
+    x: onWayland ? 0 : Math.round(Screen.virtualX + AppController.laserX * Math.max(1, Screen.width) - width / 2)
+    y: onWayland ? 0 : Math.round(Screen.virtualY + AppController.laserY * Math.max(1, Screen.height) - height / 2)
 
     Item {
         id: dotRoot
-        anchors.fill: parent
+        width: 56
+        height: 56
+        x: overlay.onWayland ? Math.round(AppController.laserX * overlay.width - width / 2) : 0
+        y: overlay.onWayland ? Math.round(AppController.laserY * overlay.height - height / 2) : 0
         opacity: AppController.laserActive ? 1.0 : 0.0
         Behavior on opacity {
             NumberAnimation {

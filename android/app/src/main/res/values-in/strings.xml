@@ -375,6 +375,8 @@
     <string name="remote_air_hold">Tahan untuk membidik %1$s</string>
     <string name="remote_air_active">Pindah ke %1$s · miringkan ponsel atau ketuk untuk mengklik</string>
     <string name="remote_air_hint">Pegang pad dan miringkan ponsel Anda untuk menggerakkan penunjuk · Ketuk pad untuk mengklik · Tarik dua jari untuk menggulir</string>
+    <string name="remote_air_always_on">Selalu aktif</string>
+    <string name="remote_air_always_off">Tahan bidik</string>
     <string name="gamepad_open">papan permainan</string>
     <string name="gamepad_title">Gamepad untuk %1$s</string>
     <string name="gamepad_close">Tutup</string>

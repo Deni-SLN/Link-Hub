@@ -33,6 +33,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -500,7 +501,7 @@ private fun TouchpadSurface(
     modifier: Modifier = Modifier,
 ) {
     var dragging by remember { mutableStateOf(false) }
-    var touchPoint by remember { mutableStateOf<Offset?>(null) }
+    var touchPoints by remember { mutableStateOf<List<Offset>>(emptyList()) }
     val primaryColor = MaterialTheme.colorScheme.primary
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val touchpadDesc = stringResource(R.string.remote_mode_touchpad)
@@ -519,14 +520,14 @@ private fun TouchpadSurface(
                     core = core,
                     sensitivity = sensitivity,
                     onStatus = onStatus,
-                    onTouch = { touchPoint = it },
+                    onTouches = { touchPoints = it },
                     onDragging = { dragging = it },
                 )
             },
     ) {
         Box(Modifier.fillMaxSize()) {
             Canvas(Modifier.fillMaxSize()) {
-                touchPoint?.let { pt ->
+                for (pt in touchPoints) {
                     drawCircle(
                         color = primaryColor.copy(alpha = 0.22f),
                         radius = 28.dp.toPx(),
@@ -805,25 +806,36 @@ private fun AirMouseView(
     }
     val gyroSensor = remember(sensorManager) {
         sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+            ?: sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE_UNCALIBRATED)
     }
     val hasGyro = gyroSensor != null
 
     var padHeld by remember { mutableStateOf(false) }
+    var alwaysAim by remember { mutableStateOf(false) }
+    val aimActive = hasGyro && (padHeld || alwaysAim)
     var aimOffset by remember { mutableStateOf(Offset.Zero) }
     val filter = remember { AirMouseFilter() }
     val currentSensitivity by rememberUpdatedState(sensitivity)
+    val currentAimActive by rememberUpdatedState(aimActive)
 
-    DisposableEffect(padHeld, pcId, hasGyro) {
-        if (!padHeld || gyroSensor == null || sensorManager == null) {
+    LaunchedEffect(aimActive) {
+        if (!aimActive) {
             filter.reset()
             aimOffset = Offset.Zero
+        }
+    }
+
+    // Keep the gyroscope registered while Air Mouse is open so there is zero
+    // sensor warm-up lag when the user touches the pad or toggles always-on aim.
+    DisposableEffect(pcId, gyroSensor) {
+        if (gyroSensor == null || sensorManager == null) {
             return@DisposableEffect onDispose {}
         }
 
         filter.reset()
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                if (!padHeld || event.sensor.type != Sensor.TYPE_GYROSCOPE || event.values.size < 3) return
+                if (!currentAimActive || event.values.size < 3) return
                 val (dx, dy) = filter.onSample(
                     wx = event.values[0],
                     wy = event.values[1],
@@ -866,11 +878,11 @@ private fun AirMouseView(
         val airDesc = stringResource(R.string.remote_mode_air)
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            color = if (padHeld) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = if (padHeld) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+            color = if (aimActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (aimActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
             border = BorderStroke(
-                width = if (padHeld) 2.dp else 1.dp,
-                color = if (padHeld) primaryColor else outlineColor,
+                width = if (aimActive) 2.dp else 1.dp,
+                color = if (aimActive) primaryColor else outlineColor,
             ),
             modifier = Modifier
                 .weight(1f)
@@ -892,53 +904,76 @@ private fun AirMouseView(
                         var twoFingerMoved = 0f
                         var scrollAccumX = 0f
                         var scrollAccumY = 0f
+                        val touchBallistics = TouchpadBallistics()
 
-                        filter.reset()
-                        aimOffset = Offset.Zero
+                        if (!alwaysAim) {
+                            filter.reset()
+                            aimOffset = Offset.Zero
+                        }
                         padHeld = hasGyro
 
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val changes = event.changes
-                            var pressedCount = 0
-                            var sumDx = 0f
-                            var sumDy = 0f
-                            for (i in 0 until changes.size) {
-                                val c = changes[i]
-                                if (c.pressed) {
-                                    pressedCount++
-                                    val d = c.positionChange()
-                                    totalMoved += hypot(d.x, d.y)
-                                    sumDx += d.x
-                                    sumDy += d.y
-                                }
-                            }
-                            if (pressedCount == 0) break
-                            if (pressedCount > maxPointers) maxPointers = pressedCount
-                            // Aim with one finger only: a second one stills the pointer.
-                            padHeld = hasGyro && pressedCount == 1 && !scrolled
-
-                            if (pressedCount >= 2) {
-                                val avgDx = sumDx / pressedCount
-                                val avgDy = sumDy / pressedCount
-                                twoFingerMoved += hypot(avgDx, avgDy)
-                                if (!scrolled && twoFingerMoved > tapSlop) scrolled = true
-                                if (scrolled) {
-                                    scrollAccumX += avgDx * toReference
-                                    scrollAccumY += avgDy * toReference
-                                    if (abs(scrollAccumX) >= 18f || abs(scrollAccumY) >= 18f) {
-                                        core.remoteScroll(pcId, -(scrollAccumX / 48f), -(scrollAccumY / 36f), fast = true)
-                                        scrollAccumX = 0f
-                                        scrollAccumY = 0f
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val changes = event.changes
+                                var pressedCount = 0
+                                var firstPressed: PointerInputChange? = null
+                                var sumDx = 0f
+                                var sumDy = 0f
+                                for (i in 0 until changes.size) {
+                                    val c = changes[i]
+                                    if (c.pressed) {
+                                        if (firstPressed == null) firstPressed = c
+                                        pressedCount++
+                                        val d = c.positionChange()
+                                        totalMoved += hypot(d.x, d.y)
+                                        sumDx += d.x
+                                        sumDy += d.y
                                     }
                                 }
-                                for (i in 0 until changes.size) changes[i].consume()
+                                if (pressedCount == 0) break
+                                if (pressedCount > maxPointers) maxPointers = pressedCount
+                                // Aim with one finger only: a second one stills the pointer.
+                                padHeld = hasGyro && pressedCount == 1 && !scrolled
+
+                                if (!hasGyro && pressedCount == 1 && maxPointers == 1 && firstPressed != null) {
+                                    val d = firstPressed.positionChange()
+                                    val dist = hypot(d.x, d.y)
+                                    if (dist > 0f) {
+                                        val dtMs = firstPressed.uptimeMillis - firstPressed.previousUptimeMillis
+                                        val gain = touchBallistics.gain(dist * toReference, dtMs)
+                                        core.remoteMove(
+                                            pcId,
+                                            d.x * toReference * gain * currentSensitivity,
+                                            d.y * toReference * gain * currentSensitivity,
+                                        )
+                                        firstPressed.consume()
+                                    }
+                                } else if (pressedCount >= 2) {
+                                    val avgDx = sumDx / pressedCount
+                                    val avgDy = sumDy / pressedCount
+                                    twoFingerMoved += hypot(avgDx, avgDy)
+                                    if (!scrolled && twoFingerMoved > tapSlop) scrolled = true
+                                    if (scrolled) {
+                                        scrollAccumX += avgDx * toReference
+                                        scrollAccumY += avgDy * toReference
+                                        if (abs(scrollAccumX) >= 8f || abs(scrollAccumY) >= 8f) {
+                                            core.remoteScroll(pcId, -(scrollAccumX / 36f), -(scrollAccumY / 28f), fast = true)
+                                            scrollAccumX = 0f
+                                            scrollAccumY = 0f
+                                        }
+                                    }
+                                    for (i in 0 until changes.size) changes[i].consume()
+                                }
                             }
+                        } finally {
+                            padHeld = false
                         }
 
-                        padHeld = false
-                        filter.reset()
-                        aimOffset = Offset.Zero
+                        if (!alwaysAim) {
+                            filter.reset()
+                            aimOffset = Offset.Zero
+                        }
 
                         val elapsed = System.currentTimeMillis() - downTime
                         if (!scrolled && elapsed <= tapTimeoutMs && totalMoved <= tapSlop * 1.5f) {
@@ -954,7 +989,7 @@ private fun AirMouseView(
             Box(Modifier.fillMaxSize()) {
                 Canvas(Modifier.fillMaxSize()) {
                     val center = Offset(size.width / 2f, size.height / 2f)
-                    val ringColor = if (padHeld) primaryColor.copy(alpha = 0.35f) else outlineColor.copy(alpha = 0.5f)
+                    val ringColor = if (aimActive) primaryColor.copy(alpha = 0.35f) else outlineColor.copy(alpha = 0.5f)
                     drawCircle(
                         color = ringColor,
                         radius = 44.dp.toPx(),
@@ -965,8 +1000,8 @@ private fun AirMouseView(
                         y = (center.y + aimOffset.y.dp.toPx() * 0.4f).coerceIn(24.dp.toPx(), size.height - 24.dp.toPx()),
                     )
                     drawCircle(
-                        color = if (padHeld) primaryColor else primaryColor.copy(alpha = 0.45f),
-                        radius = if (padHeld) 10.dp.toPx() else 6.dp.toPx(),
+                        color = if (aimActive) primaryColor else primaryColor.copy(alpha = 0.45f),
+                        radius = if (aimActive) 10.dp.toPx() else 6.dp.toPx(),
                         center = dotCenter,
                     )
                 }
@@ -980,7 +1015,7 @@ private fun AirMouseView(
                     Text(
                         text = if (!hasGyro) {
                             stringResource(R.string.remote_air_no_gyro_title)
-                        } else if (padHeld) {
+                        } else if (aimActive) {
                             stringResource(R.string.remote_air_active, pcName)
                         } else {
                             stringResource(R.string.remote_air_hold, pcName)
@@ -993,7 +1028,7 @@ private fun AirMouseView(
                 Text(
                     stringResource(R.string.remote_air_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (padHeld) {
+                    color = if (aimActive) {
                         MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -1006,7 +1041,7 @@ private fun AirMouseView(
             }
         }
 
-        // Left / Right click buttons under the air mouse pad
+        // Left / Always-on / Right click buttons under the air mouse pad
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1017,6 +1052,25 @@ private fun AirMouseView(
                 modifier = Modifier.weight(1f).height(48.dp),
             ) {
                 Text(stringResource(R.string.remote_left_click), maxLines = 1)
+            }
+            if (hasGyro) {
+                if (alwaysAim) {
+                    Button(
+                        onClick = { alwaysAim = false },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1.1f).height(48.dp),
+                    ) {
+                        Text(stringResource(R.string.remote_air_always_on), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { alwaysAim = true },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1.1f).height(48.dp),
+                    ) {
+                        Text(stringResource(R.string.remote_air_always_off), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
             FilledTonalButton(
                 onClick = { core.remoteButton(pcId, "right", "click", onStatus) },
@@ -1580,8 +1634,9 @@ private fun PresentationView(
         val rotationSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sensorManager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
-        var baseYaw: Float? = null
-        var basePitch: Float? = null
+        var lastYaw: Float? = null
+        var lastPitch: Float? = null
+        var lastSentNs = 0L
         val rotationMatrix = FloatArray(9)
         val orientation = FloatArray(3)
 
@@ -1591,20 +1646,31 @@ private fun PresentationView(
                 SensorManager.getOrientation(rotationMatrix, orientation)
                 val yaw = orientation[0]
                 val pitch = orientation[1]
-                val bYaw = baseYaw ?: yaw.also { baseYaw = it }
-                val bPitch = basePitch ?: pitch.also { basePitch = it }
+                val prevYaw = lastYaw
+                val prevPitch = lastPitch
+                lastYaw = yaw
+                lastPitch = pitch
+                if (prevYaw == null || prevPitch == null) return
 
-                // ~35 degrees (~0.6 rad) full sweep across the screen
-                var dYaw = yaw - bYaw
+                // ~35 degrees (~0.65 rad) full sweep across the screen, applied incrementally
+                // so wrist tilt and finger drag on the pad cooperate instead of fighting.
+                var dYaw = yaw - prevYaw
                 if (dYaw > Math.PI.toFloat()) dYaw -= (2.0 * Math.PI).toFloat()
                 if (dYaw < -Math.PI.toFloat()) dYaw += (2.0 * Math.PI).toFloat()
-                val dPitch = pitch - bPitch
+                val dPitch = pitch - prevPitch
 
-                val nx = (0.5f + dYaw / 0.65f).coerceIn(0f, 1f)
-                val ny = (0.5f + dPitch / 0.50f).coerceIn(0f, 1f)
+                val stepX = dYaw / 0.65f
+                val stepY = dPitch / 0.50f
+                if (abs(stepX) < 0.0012f && abs(stepY) < 0.0012f) return
+
+                val nx = (laserXState.floatValue + stepX).coerceIn(0f, 1f)
+                val ny = (laserYState.floatValue + stepY).coerceIn(0f, 1f)
                 laserXState.floatValue = nx
                 laserYState.floatValue = ny
-                core.remoteLaser(pcId, true, nx, ny)
+                if (event.timestamp - lastSentNs >= 16_000_000L) {
+                    lastSentNs = event.timestamp
+                    core.remoteLaser(pcId, true, nx, ny)
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}

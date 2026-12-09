@@ -3614,8 +3614,10 @@ pub mod remote_keys {
     pub const SELECT_ALL: &str = "select_all";
     pub const TASK_VIEW: &str = "task_view";
     pub const LOCK: &str = "lock";
+    pub const ZOOM_IN: &str = "zoom_in";
+    pub const ZOOM_OUT: &str = "zoom_out";
 
-    pub const SHORTCUTS: &[&str] = &[COPY, PASTE, CUT, UNDO, SELECT_ALL, TASK_VIEW, LOCK];
+    pub const SHORTCUTS: &[&str] = &[COPY, PASTE, CUT, UNDO, SELECT_ALL, TASK_VIEW, LOCK, ZOOM_IN, ZOOM_OUT];
 
     /// Whether `key` and `mods` form a valid [`super::RemoteInput::Key`].
     pub fn is_valid(key: &str, mods: &[KeyMod]) -> bool {

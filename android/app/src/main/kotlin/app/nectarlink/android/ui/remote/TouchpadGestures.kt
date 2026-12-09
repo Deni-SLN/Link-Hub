@@ -26,6 +26,7 @@ internal suspend fun PointerInputScope.touchpadGestures(
     sensitivity: Float,
     onStatus: (Core.RemoteAccess) -> Unit,
     onTouch: (Offset?) -> Unit = {},
+    onTouches: (List<Offset>) -> Unit = {},
     onDragging: (Boolean) -> Unit = {},
     onTap: () -> Unit = {},
 ) {
@@ -42,11 +43,17 @@ internal suspend fun PointerInputScope.touchpadGestures(
         var totalMoved = 0f
         var scrollAccumX = 0f
         var scrollAccumY = 0f
+        var prevSpan: Float? = null
+        var pinchAccum = 0f
+        var threeFingerAccumX = 0f
+        var threeFingerAccumY = 0f
+        var threeFingerTriggered = false
         var isDragHold = (downTime - lastSingleTapTime) <= doubleTapWindowMs
         var dragStarted = false
         val ballistics = TouchpadBallistics()
 
         onTouch(firstDown.position)
+        onTouches(listOf(firstDown.position))
 
         // A drag holds the PC's left button: if the gesture is cancelled midway (the
         // screen goes away, the sensitivity changes), let go of it, or it stays held.
@@ -78,6 +85,7 @@ internal suspend fun PointerInputScope.touchpadGestures(
                 if (pressedCount == 1 && maxPointers == 1) {
                     val change = firstPressed
                     onTouch(change.position)
+                    onTouches(listOf(change.position))
                     val delta = change.positionChange()
                     val dist = hypot(delta.x, delta.y)
                     totalMoved += dist
@@ -98,32 +106,104 @@ internal suspend fun PointerInputScope.touchpadGestures(
                         )
                         change.consume()
                     }
-                } else if (pressedCount >= 2) {
-                    onTouch(firstPressed.position)
+                } else if (pressedCount == 2) {
+                    val activePositions = ArrayList<Offset>(2)
                     var avgDx = 0f
                     var avgDy = 0f
                     for (i in 0 until changes.size) {
                         val c = changes[i]
                         if (c.pressed) {
+                            activePositions.add(c.position)
                             val d = c.positionChange()
                             avgDx += d.x
                             avgDy += d.y
                             c.consume()
                         }
                     }
+                    onTouch(firstPressed.position)
+                    onTouches(activePositions)
+                    avgDx /= 2f
+                    avgDy /= 2f
+                    val moveMag = hypot(avgDx, avgDy)
+                    totalMoved += moveMag
+
+                    val span = if (activePositions.size == 2) {
+                        hypot(
+                            activePositions[0].x - activePositions[1].x,
+                            activePositions[0].y - activePositions[1].y,
+                        )
+                    } else {
+                        null
+                    }
+                    val spanDelta = if (span != null && prevSpan != null) span - prevSpan else 0f
+                    prevSpan = span
+
+                    if (abs(spanDelta) > moveMag * 1.15f && abs(spanDelta) > 1.2f) {
+                        pinchAccum += spanDelta * toReference
+                        val pinchStepPx = 28f
+                        if (abs(pinchAccum) >= pinchStepPx) {
+                            core.remoteKey(
+                                pcId,
+                                if (pinchAccum > 0f) "zoom_in" else "zoom_out",
+                                onStatus = onStatus,
+                            )
+                            pinchAccum = 0f
+                            scrollAccumX = 0f
+                            scrollAccumY = 0f
+                        }
+                    } else {
+                        scrollAccumX += avgDx * toReference
+                        scrollAccumY += avgDy * toReference
+                        val stepPx = 8f
+                        if (abs(scrollAccumX) >= stepPx || abs(scrollAccumY) >= stepPx) {
+                            val notchesX = -(scrollAccumX / 36f)
+                            val notchesY = -(scrollAccumY / 28f)
+                            scrollAccumX = 0f
+                            scrollAccumY = 0f
+                            core.remoteScroll(pcId, notchesX, notchesY, fast = true)
+                        }
+                    }
+                } else if (pressedCount >= 3) {
+                    val activePositions = ArrayList<Offset>(pressedCount)
+                    var avgDx = 0f
+                    var avgDy = 0f
+                    for (i in 0 until changes.size) {
+                        val c = changes[i]
+                        if (c.pressed) {
+                            activePositions.add(c.position)
+                            val d = c.positionChange()
+                            avgDx += d.x
+                            avgDy += d.y
+                            c.consume()
+                        }
+                    }
+                    onTouch(firstPressed.position)
+                    onTouches(activePositions)
+                    prevSpan = null
                     avgDx /= pressedCount
                     avgDy /= pressedCount
                     totalMoved += hypot(avgDx, avgDy)
 
-                    scrollAccumX += avgDx * toReference
-                    scrollAccumY += avgDy * toReference
-                    val stepPx = 18f
-                    if (abs(scrollAccumX) >= stepPx || abs(scrollAccumY) >= stepPx) {
-                        val notchesX = -(scrollAccumX / 48f)
-                        val notchesY = -(scrollAccumY / 36f)
-                        scrollAccumX = 0f
-                        scrollAccumY = 0f
-                        core.remoteScroll(pcId, notchesX, notchesY, fast = true)
+                    if (!threeFingerTriggered) {
+                        threeFingerAccumX += avgDx * toReference
+                        threeFingerAccumY += avgDy * toReference
+                        val swipeThreshold = 42f
+                        if (hypot(threeFingerAccumX, threeFingerAccumY) >= swipeThreshold) {
+                            threeFingerTriggered = true
+                            if (abs(threeFingerAccumY) >= abs(threeFingerAccumX)) {
+                                if (threeFingerAccumY < 0f) {
+                                    core.remoteKey(pcId, "task_view", onStatus = onStatus)
+                                } else {
+                                    core.remoteKey(pcId, "d", listOf("win"), onStatus)
+                                }
+                            } else {
+                                if (threeFingerAccumX < 0f) {
+                                    core.remoteKey(pcId, "left", listOf("alt"), onStatus)
+                                } else {
+                                    core.remoteKey(pcId, "right", listOf("alt"), onStatus)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -133,10 +213,12 @@ internal suspend fun PointerInputScope.touchpadGestures(
                 onDragging(false)
             }
             onTouch(null)
+            onTouches(emptyList())
             throw e
         }
 
         onTouch(null)
+        onTouches(emptyList())
         val elapsed = System.currentTimeMillis() - downTime
         if (dragStarted) {
             core.remoteButton(pcId, "left", "up", onStatus)
@@ -150,6 +232,9 @@ internal suspend fun PointerInputScope.touchpadGestures(
             } else if (maxPointers == 2) {
                 lastSingleTapTime = 0L
                 core.remoteButton(pcId, "right", "click", onStatus)
+            } else if (maxPointers == 3) {
+                lastSingleTapTime = 0L
+                core.remoteButton(pcId, "middle", "click", onStatus)
             }
         } else {
             lastSingleTapTime = 0L
